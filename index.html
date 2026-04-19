@@ -747,7 +747,7 @@ footer{
 const MODS=['思维底色','收入结构','财商认知','行动执行'];
 
 const QS=[
-  {m:0,t:'发薪日到了，你的第一反应是？',o:[
+  {m:0,t:'发薪日到了，你的第��反应是？',o:[
     {k:'A',t:'终于可以买那件一直想要的东西了',s:0},
     {k:'B',t:'先划出20%存款，剩下正常花',s:1},
     {k:'C',t:'记录收支，思考这笔钱如何配置才能撬动更多',s:2},
@@ -992,7 +992,7 @@ const PORTRAITS = {
   <text x="96" y="38" font-size="9" opacity=".4">★</text>
 </svg>`,
 
-  // 2: 年轻乔布斯（1985被驱逐出苹果）— 最低谷，但看见了未来
+  // 2: 年轻乔布斯��1985被驱逐出苹果）— 最低谷，但看见了未来
   jobs: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" width="110" height="110">
   <circle cx="60" cy="60" r="58" fill="#F8F8F4"/>
   <!-- subtle grid lines like graph paper / blueprint -->
@@ -1251,7 +1251,7 @@ function startQuiz(){cur=0;ans=new Array(25).fill(null);showPage('quiz');renderQ
 
 // ══════════════════════════════════════════════════════════════════
 // QUIZ
-// ══════════════════════════════════════════════════════════════════
+// ══════��═══════════════════════════════════════════════════════════
 function renderQ(){
   const q=QS[cur];
   document.getElementById('modBadge').textContent=`模块${q.m+1}：${MODS[q.m]}`;
@@ -1401,7 +1401,7 @@ function rPred(tp,total,li,pot,ms,mx){
   const texts=[
 
     // 0 · 贾宝玉 · 享乐型
-    `《红楼梦》里，贾宝玉从来不知道府里的钱从哪来。<br>
+    `《红楼梦》里，贾宝���从来不知道府里的钱从哪来。<br>
     他只知道今天有好茶，明天有好诗，后天大家一起去赏花。<br><br>
     然后贾府倒了。那天他才知道，<span class="hl">原来那些钱，是真的会消失的</span>。<br><br>
     你的思维底色得分 <span class="note">${mP}%</span>，说明财务意识还停留在"有人会安排好"的模式里。
@@ -1495,7 +1495,7 @@ function rActs(tp,ms,mx,li){
     },
     inv:   {
       t:'🎯 把这个月消费里最不必要的一笔钱，换成一门课或一个工具',
-      d:'不是要你苦哈哈地存钱。是把一笔本来要用来买"感觉好一会儿"的钱，换成一笔能让你"持续更值钱"的投资。能力是唯一一种不会贬值、不会被通胀侵蚀、不会被市场崩掉的资产。'
+      d:'不是要你苦哈哈地存钱。是把一笔本来要用来买"感觉好一会儿"的钱，换成一笔能让你"持续更值钱"的投资。能力是唯一一种不会贬值、不���被通胀侵蚀、不会被市场崩掉的资产。'
     },
   };
   const idx=TYPES.indexOf(tp);
@@ -1528,5 +1528,12 @@ document.addEventListener('keydown',e=>{
   if(e.code==='ArrowLeft'&&cur>0)prevQ();
 });
 </script>
+
+<!-- Vercel Web Analytics -->
+<script>
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
+
 </body>
 </html>

@@ -1,0 +1,23 @@
+{
+  "name": "primary",
+  "version": "1.0.0",
+  "description": "测试你是穷人思维还是富人思维",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LingYun-1123/wealth-.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/LingYun-1123/wealth-/issues"
+  },
+  "homepage": "https://github.com/LingYun-1123/wealth-#readme",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
