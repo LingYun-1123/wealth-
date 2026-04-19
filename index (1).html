@@ -1,0 +1,1532 @@
+<!--
+===================================================================================
+财富思维测试 | WealthMind Test — 完整单文件应用
+===================================================================================
+
+【设计风格】
+  米白暖色系（#FAF7F2 背景）、柔和卡片、Playfair Display + Lora 衬线字体、温暖渐变
+  主色：暖米白 / 深褐文字 / 赭石强调色 / 柔和草绿 / 淡金
+
+【核心变化】
+  - 结果不再显示"车道"标签，而是显示5种财富思维人格类型
+  - 车道评分仅作为内部分类依据，不对用户暴露
+  - 5种思维类型：享乐型 / 安稳型 / 觉醒型 / 成长型 / 创富型
+
+【评分结构】
+  模块1 思维底色（Q1-7）：消费观/时间观/风险认知 - 最高14分
+  模块2 收入结构（Q8-13）：杠杆/资产/副业 - 最高12分
+  模块3 财商认知（Q14-19）：问题解决/财务目标/学习力 - 最高12分
+  模块4 行动执行（Q20-25）：内容/系统/数字产品 - 最高12分
+  总分最高50分
+
+【思维类型判定（总分）】
+  0-10  → 享乐型思维
+  11-22 → 安稳型思维
+  23-33 → 觉醒型思维
+  34-42 → 成长型思维
+  43-50 → 创富型思维
+
+【可杠杆化资产指数（最高36）】
+  (内容分×杠杆倍数) + 系统分 + 影响力分 + 财商分
+
+【未来潜力评分（0-100）】
+  (总分/50×60) + (杠杆指数/36×40)
+===================================================================================
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>财富思维测试 | WealthMind</title>
+<!-- 字体：优先从国内可访问的 loli.net 镜像加载，回退到系统字体 -->
+<link rel="preconnect" href="https://fonts.loli.net">
+<link href="https://fonts.loli.net/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Lora:ital,wght@0,400;0,500;1,400&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<!-- Chart.js：使用国内 BootCDN 镜像，比 Cloudflare 稳定 -->
+<script src="https://cdn.bootcdn.net/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --cream:   #FAF7F2;
+  --cream2:  #F3EDE3;
+  --cream3:  #EAE0D0;
+  --parch:   #DDD0BC;
+  --brown:   #3D2B1F;
+  --brown2:  #6B4F3A;
+  --muted:   #9E8676;
+  --rust:    #C4714A;
+  --rust-d:  rgba(196,113,74,0.12);
+  --gold:    #C9963A;
+  --gold-d:  rgba(201,150,58,0.12);
+  --sage:    #7A9E7E;
+  --sage-d:  rgba(122,158,126,0.14);
+  --sky:     #6B9BB8;
+  --sky-d:   rgba(107,155,184,0.12);
+  --plum:    #9B6B8A;
+  --border:  rgba(61,43,31,0.09);
+  --shadow:  rgba(61,43,31,0.07);
+  --r:       18px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--cream);
+  color:var(--brown);
+  /* 字体回退链：Google Fonts镜像 → 系统中文字体 → 通用衬线 */
+  font-family:'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB',
+              'Microsoft YaHei', '微软雅黑', 'Source Han Sans CN',
+              sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+/* paper warmth */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 15% -5%, rgba(201,150,58,0.07) 0%,transparent 55%),
+    radial-gradient(ellipse 60% 40% at 85% 105%,rgba(122,158,126,0.09) 0%,transparent 55%);
+  pointer-events:none;z-index:0;
+}
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:radial-gradient(circle,rgba(61,43,31,0.035) 1px,transparent 1px);
+  background-size:28px 28px;
+  pointer-events:none;z-index:0;
+}
+.page{display:none;position:relative;z-index:1}
+.page.active{display:block}
+.wrap {max-width:1080px;margin:0 auto;padding:0 28px}
+.wrap-sm{max-width:700px; margin:0 auto;padding:0 28px}
+
+/* ── BUTTONS ── */
+.btn{
+  display:inline-flex;align-items:center;gap:10px;
+  background:var(--brown);color:var(--cream);
+  font-family:'Noto Sans SC',sans-serif;font-weight:700;
+  font-size:.95rem;padding:14px 34px;border-radius:100px;
+  border:none;cursor:pointer;letter-spacing:.03em;
+  box-shadow:0 4px 18px var(--shadow);
+  transition:all .28s cubic-bezier(.4,0,.2,1);
+}
+.btn:hover{background:var(--brown2);transform:translateY(-2px);box-shadow:0 8px 28px rgba(61,43,31,.18)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+.ghost{
+  display:inline-flex;align-items:center;gap:8px;
+  background:transparent;color:var(--muted);
+  font-size:.875rem;padding:9px 18px;border-radius:100px;
+  border:1.5px solid var(--border);cursor:pointer;
+  transition:all .2s;
+}
+.ghost:hover{color:var(--brown);border-color:rgba(61,43,31,.22);background:var(--cream2)}
+
+/* ══════════════════════
+   HOME
+══════════════════════ */
+.hero{padding:80px 0 52px;text-align:center;position:relative}
+
+.badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--cream2);border:1.5px solid var(--cream3);
+  border-radius:100px;padding:6px 18px;
+  font-size:.72rem;color:var(--muted);letter-spacing:.1em;
+  text-transform:uppercase;font-weight:500;margin-bottom:26px;
+}
+.badge .dot{
+  width:6px;height:6px;border-radius:50%;background:var(--rust);
+  animation:blink 2.5s infinite;
+}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(1.5)}}
+
+.hero-title{
+  font-family:'Playfair Display',serif;font-weight:700;
+  font-size:clamp(2.3rem,5.5vw,4.4rem);
+  line-height:1.12;letter-spacing:-.02em;
+  margin-bottom:18px;color:var(--brown);
+}
+.hero-title em{
+  font-style:italic;
+  background:linear-gradient(115deg,var(--rust) 0%,var(--gold) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.divider{
+  width:44px;height:2px;
+  background:linear-gradient(90deg,var(--rust),var(--gold));
+  border-radius:100px;margin:0 auto 24px;
+}
+.hero-sub{
+  color:var(--muted);font-size:1rem;max-width:480px;
+  margin:0 auto 32px;line-height:1.85;font-weight:300;
+}
+.stats{
+  display:flex;justify-content:center;flex-wrap:wrap;
+  margin-top:44px;border-top:1px solid var(--cream3);
+}
+.stat{
+  padding:20px 32px;border-right:1px solid var(--cream3);
+  text-align:center;
+}
+.stat:last-child{border-right:none}
+.stat-n{
+  font-family:'Playfair Display',serif;font-size:1.9rem;
+  font-weight:700;color:var(--rust);display:block;
+}
+.stat-l{font-size:.72rem;color:var(--muted);letter-spacing:.04em;margin-top:2px}
+@media(max-width:560px){.stat{padding:14px 18px;border-right:none;border-bottom:1px solid var(--cream3)}}
+
+/* MINDSET CARDS */
+.section-cards{padding:12px 0 68px}
+.s-label{
+  text-align:center;font-size:.7rem;color:var(--muted);
+  letter-spacing:.12em;text-transform:uppercase;
+  margin-bottom:32px;font-weight:500;
+}
+.mc-grid{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:14px;
+}
+@media(max-width:880px){.mc-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.mc-grid{grid-template-columns:1fr 1fr}}
+
+.mc{
+  background:#fff;border:1.5px solid var(--cream3);
+  border-radius:var(--r);padding:22px 16px 18px;
+  text-align:center;transition:transform .25s,box-shadow .25s;
+}
+.mc:hover{transform:translateY(-3px);box-shadow:0 10px 28px var(--shadow)}
+.mc-em{font-size:1.9rem;margin-bottom:9px;display:block}
+.mc-n{
+  font-family:'Playfair Display',serif;font-weight:600;
+  font-size:.88rem;color:var(--brown);margin-bottom:6px;
+}
+.mc-tag{
+  font-size:.66rem;color:var(--muted);
+  background:var(--cream2);border-radius:100px;
+  padding:3px 10px;display:inline-block;margin-bottom:7px;
+}
+.mc-d{font-size:.72rem;color:var(--muted);line-height:1.6;font-weight:300}
+
+/* THEORY */
+.theory{padding:52px 0 76px;border-top:1px solid var(--cream3)}
+.th-inner{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:48px;align-items:start;
+}
+@media(max-width:740px){.th-inner{grid-template-columns:1fr}}
+.th-eye{
+  font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--rust);font-weight:600;margin-bottom:10px;
+}
+.th-h{
+  font-family:'Playfair Display',serif;font-size:1.75rem;
+  font-weight:700;line-height:1.25;color:var(--brown);margin-bottom:14px;
+}
+.th-b{color:var(--muted);line-height:1.88;font-size:.9rem;font-weight:300}
+.th-b strong{color:var(--brown2);font-weight:500}
+
+.fc{
+  background:#fff;border:1.5px solid var(--cream3);
+  border-radius:var(--r);padding:26px 24px;
+  box-shadow:0 4px 20px var(--shadow);
+}
+.fc-hd{
+  font-size:.67rem;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--rust);font-weight:600;margin-bottom:14px;
+  padding-bottom:10px;border-bottom:1px solid var(--cream3);
+}
+.fc-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:8px 0;border-bottom:1px solid var(--cream3);font-size:.83rem;
+}
+.fc-row:last-child{border-bottom:none;font-weight:600}
+.fc-k{color:var(--muted);font-weight:300}
+.fc-v{color:var(--rust);font-weight:600;font-family:'Lora',serif;font-style:italic;font-size:.8rem}
+
+footer{
+  border-top:1px solid var(--cream3);padding:26px 0;
+  text-align:center;color:var(--muted);font-size:.7rem;letter-spacing:.06em;
+}
+
+/* ══════════════════════
+   QUIZ
+══════════════════════ */
+#page-quiz{min-height:100vh;padding:48px 0 96px}
+
+.q-top{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:36px;flex-wrap:wrap;gap:12px;
+}
+.mod-pill{
+  background:var(--cream2);border:1.5px solid var(--cream3);
+  border-radius:100px;padding:6px 16px;
+  font-size:.74rem;color:var(--brown2);font-weight:500;
+  letter-spacing:.04em;transition:all .3s;
+}
+.q-ct{font-size:.78rem;color:var(--muted)}
+.q-ct strong{color:var(--brown)}
+
+.prog{margin-bottom:36px}
+.prog-segs{display:flex;gap:6px;margin-bottom:9px}
+.seg{flex:1;height:4px;border-radius:100px;background:var(--cream3);overflow:hidden;max-width:110px}
+.seg-f{height:100%;border-radius:100px;width:0%;transition:width .5s ease}
+.sf0{background:linear-gradient(90deg,var(--rust),var(--gold))}
+.sf1{background:linear-gradient(90deg,var(--sage),var(--sky))}
+.sf2{background:linear-gradient(90deg,var(--sky),var(--plum))}
+.sf3{background:linear-gradient(90deg,var(--plum),var(--rust))}
+.prog-lbl{
+  display:flex;justify-content:space-between;
+  font-size:.7rem;color:var(--muted);
+}
+.prog-lbl span:last-child{font-family:'Lora',serif;font-style:italic}
+
+.qcard{
+  background:#fff;border:1.5px solid var(--cream3);
+  border-radius:22px;padding:34px 34px 26px;
+  margin-bottom:18px;
+  box-shadow:0 4px 22px var(--shadow);
+  animation:rise .35s cubic-bezier(.4,0,.2,1);
+}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(max-width:560px){.qcard{padding:22px 18px}}
+
+.qmeta{
+  font-size:.68rem;color:var(--muted);
+  letter-spacing:.08em;text-transform:uppercase;
+  margin-bottom:12px;display:flex;align-items:center;gap:8px;
+}
+.qmeta::after{content:'';flex:1;height:1px;background:var(--cream3)}
+.qtxt{
+  font-family:'Lora',serif;font-size:clamp(1rem,2.2vw,1.16rem);
+  font-weight:500;line-height:1.55;color:var(--brown);
+}
+
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{
+  display:flex;align-items:flex-start;gap:13px;
+  padding:15px 17px;background:var(--cream);
+  border:1.5px solid var(--cream3);border-radius:13px;
+  cursor:pointer;text-align:left;width:100%;color:var(--brown);
+  transition:all .2s;
+}
+.opt:hover{background:#fff;border-color:var(--parch);box-shadow:0 3px 14px var(--shadow)}
+.opt.sel{background:#fff;border-color:var(--rust);box-shadow:0 4px 18px rgba(196,113,74,.13)}
+.opt.sel .okey{background:var(--rust);color:#fff;border-color:var(--rust)}
+.okey{
+  width:29px;height:29px;min-width:29px;border-radius:8px;
+  border:1.5px solid var(--parch);background:var(--cream2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.7rem;font-weight:700;color:var(--muted);
+  transition:all .2s;margin-top:1px;flex-shrink:0;
+}
+.otxt{
+  font-size:.875rem;line-height:1.55;color:var(--brown2);
+  font-weight:300;transition:color .2s;
+}
+.opt:hover .otxt,.opt.sel .otxt{color:var(--brown)}
+
+.qnav{display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:10px}
+
+/* ══════════════════════
+   RESULT
+══════════════════════ */
+#page-result{min-height:100vh;padding:48px 0 96px}
+
+.r-hero{text-align:center;padding:28px 0 48px;position:relative}
+.r-badge{
+  display:inline-block;font-size:.68rem;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--muted);
+  padding:5px 16px;border:1px solid var(--cream3);
+  border-radius:100px;background:var(--cream2);margin-bottom:18px;
+}
+.r-em{
+  font-size:4.5rem;display:block;margin-bottom:10px;
+  animation:pop .7s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes pop{from{transform:scale(.2) translateY(16px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.r-name{
+  font-family:'Playfair Display',serif;font-weight:700;
+  font-size:clamp(1.9rem,5vw,3rem);color:var(--brown);margin-bottom:6px;
+}
+.r-en{
+  font-family:'Lora',serif;font-style:italic;
+  font-size:.95rem;color:var(--muted);margin-bottom:18px;
+}
+.r-tag{
+  font-size:.95rem;color:var(--brown2);max-width:460px;
+  margin:0 auto 28px;line-height:1.75;font-weight:300;
+}
+.ring-wrap{display:flex;justify-content:center}
+.ring{position:relative;width:126px;height:126px}
+.ring svg{transform:rotate(-90deg)}
+.ring-in{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.ring-n{
+  font-family:'Playfair Display',serif;font-size:1.85rem;
+  font-weight:700;color:var(--brown);line-height:1;
+}
+.ring-l{font-size:.55rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-top:4px}
+
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+@media(max-width:680px){.rgrid{grid-template-columns:1fr}}
+.rcard{
+  background:#fff;border:1.5px solid var(--cream3);
+  border-radius:var(--r);padding:24px;
+  box-shadow:0 3px 14px var(--shadow);
+}
+.rc-ey{
+  font-size:.63rem;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--rust);font-weight:600;margin-bottom:12px;
+  display:flex;align-items:center;gap:8px;
+}
+.rc-ey::after{content:'';flex:1;height:1px;background:var(--cream3)}
+
+/* leverage */
+.li-row2{display:flex;align-items:flex-end;gap:3px;margin-bottom:4px}
+.li-n{font-family:'Playfair Display',serif;font-size:2.6rem;font-weight:700;color:var(--gold);line-height:1}
+.li-d{font-size:.85rem;color:var(--muted);margin-bottom:5px}
+.li-g{font-size:.78rem;color:var(--brown2);margin-bottom:14px}
+.li-f{background:var(--cream);border:1px solid var(--cream3);border-radius:11px;padding:13px}
+.li-fr{display:flex;justify-content:space-between;padding:5px 0;font-size:.76rem;border-bottom:1px solid var(--cream3)}
+.li-fr:last-child{border-bottom:none;font-weight:600}
+.li-fk{color:var(--muted);font-weight:300}
+.li-fv{color:var(--gold);font-weight:600;font-family:'Lora',serif;font-style:italic}
+
+/* potential */
+.pot-n{font-family:'Playfair Display',serif;font-size:2.6rem;font-weight:700;color:var(--sage);line-height:1;margin-bottom:3px}
+.pot-l{font-size:.76rem;color:var(--muted);margin-bottom:12px}
+.pot-bar{height:6px;background:var(--cream3);border-radius:100px;overflow:hidden;margin-bottom:9px}
+.pot-f{height:100%;border-radius:100px;background:linear-gradient(90deg,var(--sage),var(--sky),var(--gold));width:0%;transition:width 1.2s cubic-bezier(.4,0,.2,1) .4s}
+.pot-g{font-size:.76rem;color:var(--brown2)}
+
+/* dims */
+.dims{display:flex;flex-direction:column;gap:13px}
+.dr-top{display:flex;justify-content:space-between;margin-bottom:5px}
+.dr-n{font-size:.8rem;color:var(--brown)}
+.dr-p{font-size:.73rem;color:var(--muted);font-family:'Lora',serif;font-style:italic}
+.dr-t{height:5px;background:var(--cream3);border-radius:100px;overflow:hidden}
+.dr-f{height:100%;border-radius:100px;width:0%;transition:width 1s ease .5s}
+
+/* radar */
+.radar-w{display:flex;justify-content:center;padding:8px 0 2px}
+#rc{max-width:280px;max-height:280px}
+
+/* prediction */
+.pred{font-family:'Lora',serif;font-size:.92rem;line-height:1.95;color:var(--brown2)}
+.pred .hl  {color:var(--rust);font-weight:600;font-style:italic}
+.pred .good{color:var(--sage);font-weight:600}
+.pred .ok  {color:var(--gold);font-weight:600}
+.pred .note{color:var(--brown2)}
+
+/* actions */
+.acts{display:flex;flex-direction:column;gap:11px}
+.act{
+  display:flex;gap:13px;padding:14px 15px;
+  background:var(--cream);border:1.5px solid var(--cream3);
+  border-radius:13px;transition:all .2s;
+}
+.act:hover{background:#fff;border-color:var(--parch);box-shadow:0 4px 14px var(--shadow)}
+.act-n{
+  width:27px;height:27px;min-width:27px;border-radius:8px;
+  background:var(--rust-d);color:var(--rust);
+  font-size:.68rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  margin-top:1px;
+}
+.act-t{font-size:.875rem;font-weight:500;margin-bottom:3px;color:var(--brown)}
+.act-d{font-size:.77rem;color:var(--muted);line-height:1.6;font-weight:300}
+
+.r-cta{text-align:center;margin-top:48px;padding-top:32px;border-top:1px solid var(--cream3)}
+.r-cta p{color:var(--muted);font-size:.8rem;margin-top:12px}
+
+/* fade */
+.fu{opacity:0;transform:translateY(18px);transition:opacity .65s ease,transform .65s ease}
+.fu.v{opacity:1;transform:none}
+
+/* loader */
+#ld{
+  position:fixed;inset:0;background:var(--cream);z-index:9999;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  transition:opacity .5s,visibility .5s;
+}
+#ld.out{opacity:0;visibility:hidden}
+.ld-t{font-family:'Playfair Display',serif;font-size:1.35rem;font-weight:700;color:var(--brown)}
+.ld-b{width:170px;height:2px;background:var(--cream3);border-radius:100px;overflow:hidden}
+.ld-f{height:100%;background:linear-gradient(90deg,var(--rust),var(--gold));border-radius:100px;animation:la .9s ease-out forwards}
+@keyframes la{from{width:0}to{width:100%}}
+.ld-s{font-size:.72rem;color:var(--muted);letter-spacing:.06em}
+
+@media(max-width:480px){.qcard{padding:18px 14px}.rcard{padding:16px}}
+
+/* ── IP CHARACTER CARD ── */
+.ip-card {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  background: #fff;
+  border: 1.5px solid var(--cream3);
+  border-radius: 24px;
+  padding: 28px 32px;
+  margin: 0 auto 24px;
+  max-width: 560px;
+  box-shadow: 0 6px 32px var(--shadow);
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  animation: cardReveal .8s cubic-bezier(.34,1.2,.64,1);
+}
+@keyframes cardReveal {
+  from { opacity:0; transform:scale(.94) translateY(12px); }
+  to   { opacity:1; transform:scale(1) translateY(0); }
+}
+.ip-card::before {
+  content:'';
+  position:absolute; inset:0;
+  background: var(--ip-bg, rgba(196,113,74,0.04));
+  pointer-events:none;
+}
+@media(max-width:560px){
+  .ip-card { flex-direction:column; text-align:center; padding:24px 20px; gap:18px; }
+}
+
+.ip-portrait {
+  flex-shrink: 0;
+  width: 130px; height: 130px;
+  border-radius: 50%;
+  background: var(--ip-bg2, var(--cream2));
+  border: 3px solid var(--ip-border, var(--parch));
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 4px 20px var(--shadow);
+  transition: transform .3s;
+}
+.ip-portrait:hover { transform: scale(1.04) rotate(-1deg); }
+.ip-portrait svg { display:block; }
+
+.ip-info { flex: 1; min-width: 0; }
+.ip-label {
+  font-size:.65rem; letter-spacing:.12em; text-transform:uppercase;
+  color: var(--muted); font-weight:600; margin-bottom:6px;
+}
+.ip-name-big {
+  font-family:'Playfair Display',serif;
+  font-size:1.6rem; font-weight:700;
+  color:var(--brown); line-height:1.1; margin-bottom:4px;
+}
+.ip-en {
+  font-family:'Lora',serif; font-style:italic;
+  font-size:.82rem; color:var(--muted); margin-bottom:6px;
+}
+.ip-source {
+  font-size:.7rem; color:var(--ip-accent, var(--rust));
+  font-weight:600; letter-spacing:.06em;
+  margin-bottom:10px;
+  display:flex; align-items:center; gap:6px;
+}
+.ip-source::before {
+  content:''; display:inline-block;
+  width:18px; height:2px;
+  background: var(--ip-accent, var(--rust));
+  border-radius:100px;
+}
+.ip-quote {
+  font-family:'Lora',serif; font-style:italic;
+  font-size:.88rem; color:var(--brown2);
+  line-height:1.6;
+  padding-left:12px;
+  border-left:2px solid var(--ip-accent, var(--rust));
+}
+</style>
+</head>
+<body>
+
+<div id="ld">
+  <div class="ld-t">WealthMind</div>
+  <div class="ld-b"><div class="ld-f"></div></div>
+  <div class="ld-s">正在加载...</div>
+</div>
+
+<!-- ══════════════════════════════════════
+     HOME
+══════════════════════════════════════ -->
+<div id="page-home" class="page active">
+
+  <section class="hero">
+    <div class="wrap">
+      <div class="badge"><span class="dot"></span>财富思维诊断 · 25题精准测评</div>
+      <h1 class="hero-title">你是哪种<br><em>财富思维</em>？</h1>
+      <div class="divider"></div>
+      <p class="hero-sub">通过 25 道场景题，精准判断你的财富思维模式、资产杠杆能力与未来财富潜力。</p>
+      <button class="btn" onclick="startQuiz()">
+        开始我的思维测试
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+      <div class="stats">
+        <div class="stat"><span class="stat-n">25</span><span class="stat-l">道测试题</span></div>
+        <div class="stat"><span class="stat-n">4</span><span class="stat-l">个维度</span></div>
+        <div class="stat"><span class="stat-n">5</span><span class="stat-l">种思维类型</span></div>
+        <div class="stat"><span class="stat-n">~5min</span><span class="stat-l">完成时间</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-cards">
+    <div class="wrap">
+      <p class="s-label">五种财富思维类型 — 你会是哪一种？</p>
+      <div class="mc-grid fu">
+        <div class="mc"><span class="mc-em">🪭</span><div class="mc-n">贾宝玉型</div><span class="mc-tag">《红楼梦》</span><p class="mc-d">含玉而生，从不问钱从哪来。<br>直到贾府倒塌那天，<br>才知道一切都是真的。</p></div>
+        <div class="mc"><span class="mc-em">📜</span><div class="mc-n">范进型</div><span class="mc-tag">《儒林外史》</span><p class="mc-d">考了三十年，终于中举。<br>高兴得发了疯。<br>五十岁才知道世界可以不一样。</p></div>
+        <div class="mc"><span class="mc-em">🕶️</span><div class="mc-n">1985乔布斯型</div><span class="mc-tag">苹果公司 · 1985年</span><p class="mc-d">被赶出自己创立的公司。<br>后来他说：<br>"那是我这辈子最好的事。"</p></div>
+        <div class="mc"><span class="mc-em">🛸</span><div class="mc-n">睡袋马斯克型</div><span class="mc-tag">特斯拉工厂 · 2008年</span><p class="mc-d">睡在工厂地板上。<br>不是没钱租房，<br>是没时间开车回去。</p></div>
+        <div class="mc"><span class="mc-em">📚</span><div class="mc-n">芒格型</div><span class="mc-tag">伯克希尔 · 传奇投资人</span><p class="mc-d">"我只是坐在那里等。"<br>系统在帮他工作。<br>他在看书。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="theory">
+    <div class="wrap">
+      <div class="th-inner">
+        <div class="fu">
+          <div class="th-eye">测评核心理论</div>
+          <h2 class="th-h">赚钱 = 解决问题 × 杠杆</h2>
+          <p class="th-b">
+            真正的财富不是<strong>银行余额</strong>，而是<strong>可杠杆化资产</strong>——内容、知识、数字产品、影响力、自动化系统。<br><br>
+            这份测试从四个维度评估你的思维底色：思维模式、收入结构、财商认知、执行力，最终呈现你真实的财富思维人格。
+          </p>
+        </div>
+        <div class="fc fu">
+          <div class="fc-hd">四大评估维度</div>
+          <div class="fc-row"><span class="fc-k">思维底色</span><span class="fc-v">消费观 · 时间观 · 风险认知</span></div>
+          <div class="fc-row"><span class="fc-k">收入结构</span><span class="fc-v">杠杆 · 资产 · 副业意识</span></div>
+          <div class="fc-row"><span class="fc-k">财商认知</span><span class="fc-v">问题解决 · 财务目标 · 学习力</span></div>
+          <div class="fc-row"><span class="fc-k">行动执行</span><span class="fc-v">内容 · 系统 · 数字产品</span></div>
+          <div class="fc-row"><span class="fc-k" style="color:var(--brown);font-weight:500">综合判定</span><span class="fc-v" style="color:var(--rust)">5种思维类型人格</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer><div class="wrap">基于《百万富翁快车道》理论 · 财富杠杆认知体系 · WealthMind © 2025</div></footer>
+</div>
+
+<!-- ══════════════════════════════════════
+     QUIZ
+══════════════════════════════════════ -->
+<div id="page-quiz" class="page">
+  <div class="wrap-sm">
+    <div class="q-top">
+      <button class="ghost" onclick="goHome()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        返回
+      </button>
+      <div class="mod-pill" id="modBadge">模块一：思维底色</div>
+      <div class="q-ct">第 <strong id="qN">1</strong> / 25 题</div>
+    </div>
+
+    <div class="prog">
+      <div class="prog-segs">
+        <div class="seg"><div class="seg-f sf0" id="s0"></div></div>
+        <div class="seg"><div class="seg-f sf1" id="s1"></div></div>
+        <div class="seg"><div class="seg-f sf2" id="s2"></div></div>
+        <div class="seg"><div class="seg-f sf3" id="s3"></div></div>
+      </div>
+      <div class="prog-lbl">
+        <span id="pLabel">思维底色</span>
+        <span id="pPct">0%</span>
+      </div>
+    </div>
+
+    <div id="qArea"></div>
+
+    <div class="qnav">
+      <button class="ghost" id="prevBtn" onclick="prevQ()" style="visibility:hidden">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        上一题
+      </button>
+      <button class="btn" id="nextBtn" onclick="nextQ()" disabled>
+        下一题
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     RESULT
+══════════════════════════════════════ -->
+<div id="page-result" class="page">
+  <div class="wrap-sm">
+
+    <div class="r-hero">
+      <div class="r-badge">你的财富思维类型</div>
+
+      <!-- IP CHARACTER CARD -->
+      <div class="ip-card" id="ipCard">
+        <div class="ip-portrait" id="ipPortrait"></div>
+        <div class="ip-info">
+          <div class="ip-label" id="ipLabel">— IP原型 —</div>
+          <div class="ip-name-big" id="rName">创富型思维</div>
+          <div class="ip-en" id="rEn">Wealth Creator Mindset</div>
+          <div class="ip-source" id="ipSource">来自寓言故事</div>
+          <p class="ip-quote" id="ipQuote">"—"</p>
+        </div>
+      </div>
+
+      <p class="r-tag" id="rTag">—</p>
+
+      <div class="ring-wrap">
+        <div class="ring">
+          <svg width="126" height="126" viewBox="0 0 126 126">
+            <circle cx="63" cy="63" r="52" fill="none" stroke="var(--cream3)" stroke-width="7"/>
+            <circle cx="63" cy="63" r="52" fill="none" stroke="var(--rust)" stroke-width="7"
+              stroke-linecap="round" stroke-dasharray="326.7"
+              id="arc" stroke-dashoffset="326.7"
+              style="transition:stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1),stroke .4s"/>
+          </svg>
+          <div class="ring-in">
+            <span class="ring-n" id="rSc">0</span>
+            <span class="ring-l">总分 / 50</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rgrid">
+      <div class="rcard">
+        <div class="rc-ey">可杠杆化资产指数</div>
+        <div class="li-row2"><div class="li-n" id="liN">0</div><div class="li-d">&nbsp;/ 36</div></div>
+        <div class="li-g" id="liG">—</div>
+        <div class="li-f" id="liF"></div>
+      </div>
+      <div class="rcard">
+        <div class="rc-ey">未来 10 年财富潜力</div>
+        <div class="pot-n" id="potN">0</div>
+        <div class="pot-l">潜力评分（满分 100）</div>
+        <div class="pot-bar"><div class="pot-f" id="potF"></div></div>
+        <div class="pot-g" id="potG">—</div>
+      </div>
+    </div>
+
+    <div class="rgrid">
+      <div class="rcard">
+        <div class="rc-ey">四维能力雷达图</div>
+        <div class="radar-w"><canvas id="rc" width="280" height="280"></canvas></div>
+      </div>
+      <div class="rcard">
+        <div class="rc-ey">维度得分详情</div>
+        <div class="dims" id="dimL"></div>
+      </div>
+    </div>
+
+    <div class="rcard" style="margin-bottom:16px">
+      <div class="rc-ey">成长路径预测</div>
+      <div class="pred" id="predT">—</div>
+    </div>
+
+    <div class="rcard" style="margin-bottom:16px">
+      <div class="rc-ey">个性化行动建议</div>
+      <div style="font-family:'Playfair Display',serif;font-size:1rem;font-weight:600;color:var(--brown);margin-bottom:16px">现在最该做的几件事 ↓</div>
+      <div class="acts" id="actsL"></div>
+    </div>
+
+    <div class="r-cta">
+      <button class="btn" onclick="restart()">
+        重新测试
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+      </button>
+      <p>把结果分享给你最在乎的人</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════════════════════
+const MODS=['思维底色','收入结构','财商认知','行动执行'];
+
+const QS=[
+  {m:0,t:'发薪日到了，你的第一反应是？',o:[
+    {k:'A',t:'终于可以买那件一直想要的东西了',s:0},
+    {k:'B',t:'先划出20%存款，剩下正常花',s:1},
+    {k:'C',t:'记录收支，思考这笔钱如何配置才能撬动更多',s:2},
+    {k:'D',t:'思考能否用一部分启动项目，让钱去生钱',s:2}]},
+  {m:0,t:'如果突然失去工作，你能独立撑多久？',o:[
+    {k:'A',t:'一个月以内，账单压力会很大',s:0},
+    {k:'B',t:'3到6个月，有一点储蓄',s:1},
+    {k:'C',t:'一年以上，有应急储备和一些副业',s:2},
+    {k:'D',t:'我的收入不依赖单一雇主，不太担心',s:2}]},
+  {m:0,t:'你是怎么看待"风险"的？',o:[
+    {k:'A',t:'能不冒险就不冒险，稳定最重要',s:1},
+    {k:'B',t:'能躲就躲，我不喜欢不确定的事',s:0},
+    {k:'C',t:'风险是可管理的，不行动才是最大的风险',s:2},
+    {k:'D',t:'我喜欢不对称风险——用小投入换取大可能',s:2}]},
+  {m:0,t:'关于"时间"，你最深的感受是？',o:[
+    {k:'A',t:'时间就是用来享受生活的',s:0},
+    {k:'B',t:'时间是金钱，多努力多赚',s:1},
+    {k:'C',t:'时间是最稀缺资源，要系统化地产生杠杆',s:2},
+    {k:'D',t:'我在让资产替代我的时间去工作',s:2}]},
+  {m:0,t:'看到别人创业成功，你的第一念头是？',o:[
+    {k:'A',t:'他们运气好或有背景，跟我不一样',s:0},
+    {k:'B',t:'厉害，但创业太累风险大，我算了',s:1},
+    {k:'C',t:'他们解决了什么问题？我能复制或改进哪个环节？',s:2},
+    {k:'D',t:'马上研究他的商业模式，拆解可以学习的结构',s:2}]},
+  {m:0,t:'你最认同哪句关于财富的话？',o:[
+    {k:'A',t:'享受今天，明天的事明天再说',s:0},
+    {k:'B',t:'省钱如赚钱，复利是第八奇迹',s:1},
+    {k:'C',t:'富人买资产，穷人买负债',s:2},
+    {k:'D',t:'赚钱 = 解决问题 × 可扩展的杠杆',s:2}]},
+  {m:0,t:'你目前的财务目标是？',o:[
+    {k:'A',t:'没认真想过，先把日子过好再说',s:0},
+    {k:'B',t:'退休后有足够存款和养老金',s:1},
+    {k:'C',t:'40岁前实现财务自由，不再为生存工作',s:2},
+    {k:'D',t:'构建可持续的价值系统，让财富以指数级增长',s:2}]},
+  {m:1,t:'你目前的收入来源是？',o:[
+    {k:'A',t:'单一工资，月月等发薪',s:0},
+    {k:'B',t:'工资为主，偶尔有一点理财收益',s:1},
+    {k:'C',t:'工资＋副业，在建立多元收入',s:2},
+    {k:'D',t:'有多个不依赖时间的收入流（内容/产品/投资等）',s:2}]},
+  {m:1,t:'你怎么理解"杠杆"这个词？',o:[
+    {k:'A',t:'就是借钱炒股，很危险',s:0},
+    {k:'B',t:'复利投资，让钱生钱',s:1},
+    {k:'C',t:'内容、代码、资本——所有能放大个人产出的工具',s:2},
+    {k:'D',t:'一次创作可以无限复用的机制，是真正的财富引擎',s:2}]},
+  {m:1,t:'如果有一个空闲周末，你会选择？',o:[
+    {k:'A',t:'刷剧打游戏，好不容易休息一下',s:0},
+    {k:'B',t:'看财经新闻、研究基金',s:1},
+    {k:'C',t:'打磨内容或产品，哪怕只做一小时',s:2},
+    {k:'D',t:'批量创作内容、优化自动化流程、拓展人脉',s:2}]},
+  {m:1,t:'你觉得你当前最大的"资产"是？',o:[
+    {k:'A',t:'我的工作，只要不失业就行',s:0},
+    {k:'B',t:'我的存款和基金账户',s:1},
+    {k:'C',t:'我积累的内容、知识和影响力',s:2},
+    {k:'D',t:'我建立的系统和网络，在我睡觉时也在运转',s:2}]},
+  {m:1,t:'上个月你花钱最多的类别是？',o:[
+    {k:'A',t:'娱乐、餐饮、购物（消费品）',s:0},
+    {k:'B',t:'生活必需，几乎没有多余消费',s:1},
+    {k:'C',t:'学习、工具、设备——为自己的产出投资',s:2},
+    {k:'D',t:'有意识地在资产端投入（设备/外包/广告等）',s:2}]},
+  {m:1,t:'你如何看待"内容创作者/独立开发者"这类工作？',o:[
+    {k:'A',t:'不稳定，还是好好上班比较踏实',s:0},
+    {k:'B',t:'有潜力，但太需要坚持，一般人做不到',s:1},
+    {k:'C',t:'内容就是资产，是可扩展的价值生产方式',s:2},
+    {k:'D',t:'我已经在这条路上，或者正认真规划中',s:2}]},
+  {m:2,t:'你最近一次主动学习"赚钱/商业"相关知识是什么时候？',o:[
+    {k:'A',t:'很久了，没有专门学过这方面',s:0},
+    {k:'B',t:'偶尔看看理财文章和基金课',s:1},
+    {k:'C',t:'最近一个月内，在系统学习商业/营销/AI工具',s:2},
+    {k:'D',t:'学习是每日常态，边学边做边迭代',s:2}]},
+  {m:2,t:'你如何看待"失败"？',o:[
+    {k:'A',t:'尽量避免，失败会损失钱也很难看',s:0},
+    {k:'B',t:'可以接受，但要尽量稳妥不冒险',s:1},
+    {k:'C',t:'每次失败都是数据，指导下一次更好的行动',s:2},
+    {k:'D',t:'我主动寻找小规模失败来快速验证假设',s:2}]},
+  {m:2,t:'如果有人愿意付钱买你的技能/知识，你会？',o:[
+    {k:'A',t:'帮个忙嘛，不好意思收钱',s:0},
+    {k:'B',t:'收一点，但不知道怎么定价',s:1},
+    {k:'C',t:'认真定价并交付，这是一次市场验证机会',s:2},
+    {k:'D',t:'打包成产品，批量销售，不止赚一次',s:2}]},
+  {m:2,t:'你认为真正的"资产"是什么？',o:[
+    {k:'A',t:'房子、车、银行存款',s:0},
+    {k:'B',t:'能产生收益的股票和基金',s:1},
+    {k:'C',t:'内容库、数字产品、特定知识、影响力',s:2},
+    {k:'D',t:'在我不在场时持续创造价值的任何机制',s:2}]},
+  {m:2,t:'评估一个商业机会时，你会怎么做？',o:[
+    {k:'A',t:'跟感觉走，或别人推荐了就试试',s:0},
+    {k:'B',t:'评估安全性和回报比，保守入场',s:1},
+    {k:'C',t:'拆解受众需求、市场规模、竞争格局、核心杠杆',s:2},
+    {k:'D',t:'用MVP快速验证，再决定是否加大投入',s:2}]},
+  {m:2,t:'下面哪个场景最像你？',o:[
+    {k:'A',t:'月底发现钱不知花哪了，账单来了就慌',s:0},
+    {k:'B',t:'每月记账，开支受控，但收入单一',s:1},
+    {k:'C',t:'追踪现金流，有净资产意识，有在做副业',s:2},
+    {k:'D',t:'多条收入线，主动管理资产端，资产大于负债',s:2}]},
+  {m:3,t:'你有没有在网上发布过任何"公开内容"？',o:[
+    {k:'A',t:'没有，也没想过',s:0},
+    {k:'B',t:'偶尔朋友圈，没有专门账号',s:1},
+    {k:'C',t:'有账号，定期发内容（图文/视频/文章）',s:2},
+    {k:'D',t:'内容创作已系统化，有粉丝基础或变现经历',s:2}]},
+  {m:3,t:'你有没有尝试"出售"过任何东西（产品/服务/课程/咨询）？',o:[
+    {k:'A',t:'从来没有，不知道卖什么',s:0},
+    {k:'B',t:'想过但没开始，顾虑太多',s:1},
+    {k:'C',t:'有过尝试，赚到了一些真实收入',s:2},
+    {k:'D',t:'有在运营的产品/服务，产生持续收入',s:2}]},
+  {m:3,t:'如果要你"一个月内上线一个能赚钱的东西"，你会？',o:[
+    {k:'A',t:'完全不知道从哪下手，非常迷茫',s:0},
+    {k:'B',t:'有想法但怕失败，会拖很久',s:1},
+    {k:'C',t:'马上找最小可行方向，快速开始',s:2},
+    {k:'D',t:'我已有备选项目清单，今天就可以启动',s:2}]},
+  {m:3,t:'你用AI工具（ChatGPT/Claude等）做过什么？',o:[
+    {k:'A',t:'偶尔玩玩，没有生产性使用',s:0},
+    {k:'B',t:'用来辅助工作，提高效率',s:1},
+    {k:'C',t:'用AI构建内容流程/产品原型/自动化',s:2},
+    {k:'D',t:'AI是我商业系统的核心，已带来可量化收入',s:2}]},
+  {m:3,t:'关于"建立系统"，你现在的状态是？',o:[
+    {k:'A',t:'什么是系统？每天做到哪算哪',s:0},
+    {k:'B',t:'有一些好习惯，但没有刻意系统化',s:1},
+    {k:'C',t:'有文档化的工作流/SOP/项目管理工具',s:2},
+    {k:'D',t:'核心流程高度自动化，我只处理例外情况',s:2}]},
+  {m:3,t:'过去一年，你做过最大胆的一件事是什么？',o:[
+    {k:'A',t:'没有，生活没什么大变化',s:0},
+    {k:'B',t:'换了一份薪资更高的工作',s:1},
+    {k:'C',t:'开始副业、内容创作或学了新技能并付诸应用',s:2},
+    {k:'D',t:'启动了项目/产品/业务，并且见到了真实反馈',s:2}]},
+];
+
+// ── IP SVG PORTRAITS (inline, 120×120 viewBox, illustrated character style)
+const PORTRAITS = {
+  // 0: 贾宝玉 · 《红楼梦》— 锦衣玉食，从不问钱从哪来
+  jia: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" width="110" height="110">
+  <circle cx="60" cy="60" r="58" fill="#FFF5F0"/>
+  <!-- decorative bg peony -->
+  <circle cx="90" cy="28" r="18" fill="#F8C8C0" opacity=".3"/>
+  <circle cx="88" cy="26" r="12" fill="#F0A0A0" opacity=".25"/>
+  <!-- jade pendant glow -->
+  <circle cx="60" cy="60" r="38" fill="none" stroke="#C9963A" stroke-width=".5" opacity=".3" stroke-dasharray="4 3"/>
+  <!-- robe body -->
+  <path d="M34 110 L38 72 Q60 80 82 72 L86 110 Z" fill="#8B3A6A"/>
+  <path d="M36 110 L40 74 Q60 79 80 74 L84 110 Z" fill="#A04880" opacity=".5"/>
+  <!-- robe collar detail -->
+  <path d="M46 72 Q60 68 74 72 L72 60 Q60 64 48 60 Z" fill="#C86090"/>
+  <!-- embroidery -->
+  <path d="M38 85 Q42 83 46 85" stroke="#C9963A" stroke-width="1" fill="none" opacity=".6"/>
+  <path d="M74 85 Q78 83 82 85" stroke="#C9963A" stroke-width="1" fill="none" opacity=".6"/>
+  <!-- neck -->
+  <rect x="54" y="58" width="12" height="10" rx="4" fill="#D4956A"/>
+  <!-- head -->
+  <circle cx="60" cy="48" r="17" fill="#D4956A"/>
+  <!-- hair top - elaborate Chinese style -->
+  <ellipse cx="60" cy="32" rx="16" ry="8" fill="#2A1A10"/>
+  <path d="M44 36 Q60 28 76 36" fill="#2A1A10"/>
+  <!-- hair bun with ornament -->
+  <circle cx="60" cy="26" r="6" fill="#1A0A08"/>
+  <rect x="56" y="20" width="8" height="3" rx="1.5" fill="#C9963A"/>
+  <circle cx="60" cy="20" r="2.5" fill="#E84040"/>
+  <!-- hairpin -->
+  <line x1="52" y1="30" x2="46" y2="22" stroke="#C9963A" stroke-width="1.5"/>
+  <circle cx="45" cy="21" r="3" fill="#C9963A"/>
+  <line x1="68" y1="30" x2="74" y2="22" stroke="#C9963A" stroke-width="1.5"/>
+  <circle cx="75" cy="21" r="3" fill="#7ACA7A"/>
+  <!-- face -->
+  <circle cx="53" cy="46" r="2.5" fill="#fff"/>
+  <circle cx="67" cy="46" r="2.5" fill="#fff"/>
+  <circle cx="53.8" cy="46.8" r="1.3" fill="#2A1A10"/>
+  <circle cx="67.8" cy="46.8" r="1.3" fill="#2A1A10"/>
+  <circle cx="54.3" cy="46.3" r=".5" fill="#fff"/>
+  <circle cx="68.3" cy="46.3" r=".5" fill="#fff"/>
+  <!-- eyebrows refined -->
+  <path d="M50 43 Q53 41.5 56 43" stroke="#2A1A10" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+  <path d="M64 43 Q67 41.5 70 43" stroke="#2A1A10" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+  <!-- gentle smile -->
+  <path d="M55 52 Q60 56 65 52" stroke="#C4714A" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+  <!-- jade pendant on chest -->
+  <ellipse cx="60" cy="66" rx="5" ry="6" fill="#5ACA8A" opacity=".85"/>
+  <ellipse cx="60" cy="66" rx="3" ry="4" fill="#3AAA6A" opacity=".7"/>
+  <circle cx="60" cy="64" r="1" fill="#fff" opacity=".6"/>
+  <!-- string -->
+  <line x1="60" y1="60" x2="60" y2="62" stroke="#C9963A" stroke-width="1"/>
+  <!-- wine cup in hand -->
+  <path d="M80 74 Q85 70 88 72 Q86 80 82 80 Z" fill="#C9963A" opacity=".7"/>
+  <ellipse cx="84" cy="72" rx="4" ry="2" fill="#C9963A"/>
+  <!-- wine ripple -->
+  <ellipse cx="84" cy="72" rx="2.5" ry="1" fill="#F5E0A0" opacity=".6"/>
+  <!-- floating petals -->
+  <ellipse cx="25" cy="40" rx="4" ry="2.5" fill="#F8A0A0" opacity=".5" transform="rotate(-20 25 40)"/>
+  <ellipse cx="100" cy="55" rx="3.5" ry="2" fill="#F8A0A0" opacity=".4" transform="rotate(15 100 55)"/>
+  <ellipse cx="18" cy="70" rx="3" ry="1.8" fill="#F8C0C0" opacity=".35" transform="rotate(30 18 70)"/>
+</svg>`,
+
+  // 1: 范进 · 《儒林外史》— 走一辈子"安全路"，中举才如梦初醒
+  fanjin: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" width="110" height="110">
+  <circle cx="60" cy="60" r="58" fill="#F0F4F8"/>
+  <!-- exam paper bg -->
+  <rect x="18" y="30" width="84" height="65" rx="4" fill="#FAF6EC" opacity=".6"/>
+  <line x1="28" y1="42" x2="92" y2="42" stroke="#CCC0A0" stroke-width=".8" opacity=".5"/>
+  <line x1="28" y1="50" x2="92" y2="50" stroke="#CCC0A0" stroke-width=".8" opacity=".5"/>
+  <line x1="28" y1="58" x2="92" y2="58" stroke="#CCC0A0" stroke-width=".8" opacity=".5"/>
+  <!-- red stamp 中 -->
+  <circle cx="76" cy="80" r="12" fill="#E84040" opacity=".15"/>
+  <text x="70" y="85" font-size="14" fill="#E84040" opacity=".6" font-weight="bold">中</text>
+  <!-- figure body - scholar robe, grey/blue humble -->
+  <path d="M36 112 L40 76 Q60 82 80 76 L84 112 Z" fill="#6A7A8A"/>
+  <path d="M38 112 L42 78 Q60 81 78 78 L82 112 Z" fill="#7A8A9A" opacity=".4"/>
+  <!-- collar -->
+  <path d="M48 76 Q60 72 72 76 L70 66 Q60 69 50 66 Z" fill="#8A9AAA"/>
+  <!-- neck -->
+  <rect x="55" y="62" width="10" height="10" rx="3" fill="#C8A880"/>
+  <!-- head - middle-aged, worn look -->
+  <circle cx="60" cy="52" r="16" fill="#C8A880"/>
+  <!-- hair - thin, slightly unkempt -->
+  <path d="M44 48 Q60 38 76 48 Q74 40 60 37 Q46 40 44 48 Z" fill="#2A1A10"/>
+  <path d="M44 48 Q42 52 44 56" stroke="#2A1A10" stroke-width="2" fill="none"/>
+  <path d="M76 48 Q78 52 76 56" stroke="#2A1A10" stroke-width="2" fill="none"/>
+  <!-- eyes - wide, shocked/ecstatic -->
+  <circle cx="53" cy="51" r="3.5" fill="#fff"/>
+  <circle cx="67" cy="51" r="3.5" fill="#fff"/>
+  <circle cx="53" cy="52" r="2" fill="#2A1A10"/>
+  <circle cx="67" cy="52" r="2" fill="#2A1A10"/>
+  <circle cx="53.7" cy="51.3" r=".7" fill="#fff"/>
+  <circle cx="67.7" cy="51.3" r=".7" fill="#fff"/>
+  <!-- surprised eyebrows -->
+  <path d="M49 46 Q53 43 57 46" stroke="#2A1A10" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <path d="M63 46 Q67 43 71 46" stroke="#2A1A10" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <!-- open mouth - shock/joy -->
+  <path d="M53 57 Q60 63 67 57" stroke="#8A4A2A" stroke-width="1.5" fill="#F0C0A0" stroke-linecap="round"/>
+  <!-- sparse beard -->
+  <path d="M54 62 Q60 68 66 62" stroke="#6A4A2A" stroke-width="1" fill="none" opacity=".5"/>
+  <line x1="56" y1="63" x2="55" y2="67" stroke="#6A4A2A" stroke-width=".8" opacity=".4"/>
+  <line x1="60" y1="64" x2="60" y2="68" stroke="#6A4A2A" stroke-width=".8" opacity=".4"/>
+  <line x1="64" y1="63" x2="65" y2="67" stroke="#6A4A2A" stroke-width=".8" opacity=".4"/>
+  <!-- scholar cap -->
+  <rect x="46" y="36" width="28" height="6" rx="2" fill="#2A3A4A"/>
+  <rect x="50" y="30" width="20" height="8" rx="3" fill="#2A3A4A"/>
+  <rect x="44" y="40" width="32" height="3" rx="1" fill="#1A2A3A"/>
+  <!-- exam result paper in hand -->
+  <rect x="80" y="70" width="16" height="22" rx="2" fill="#FAF6EC" transform="rotate(12 80 70)"/>
+  <line x1="83" y1="76" x2="92" y2="74" stroke="#888" stroke-width=".8" opacity=".6" transform="rotate(12 80 70)"/>
+  <line x1="83" y1="80" x2="92" y2="78" stroke="#888" stroke-width=".8" opacity=".6" transform="rotate(12 80 70)"/>
+  <text x="84" y="90" font-size="7" fill="#E84040" opacity=".8" transform="rotate(12 84 90)">榜</text>
+  <!-- stars/sparkles of shock -->
+  <text x="14" y="45" font-size="11" opacity=".5">★</text>
+  <text x="96" y="38" font-size="9" opacity=".4">★</text>
+</svg>`,
+
+  // 2: 年轻乔布斯（1985被驱逐出苹果）— 最低谷，但看见了未来
+  jobs: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" width="110" height="110">
+  <circle cx="60" cy="60" r="58" fill="#F8F8F4"/>
+  <!-- subtle grid lines like graph paper / blueprint -->
+  <g stroke="#DDD8C8" stroke-width=".6" opacity=".4">
+    <line x1="20" y1="30" x2="100" y2="30"/><line x1="20" y1="45" x2="100" y2="45"/>
+    <line x1="20" y1="60" x2="100" y2="60"/><line x1="20" y1="75" x2="100" y2="75"/>
+    <line x1="20" y1="90" x2="100" y2="90"/>
+    <line x1="30" y1="20" x2="30" y2="100"/><line x1="50" y1="20" x2="50" y2="100"/>
+    <line x1="70" y1="20" x2="70" y2="100"/><line x1="90" y1="20" x2="90" y2="100"/>
+  </g>
+  <!-- black turtleneck body -->
+  <path d="M34 112 L38 70 Q60 78 82 70 L86 112 Z" fill="#1A1A1A"/>
+  <path d="M38 112 L42 72 Q60 77 78 72 L82 112 Z" fill="#2A2A2A" opacity=".4"/>
+  <!-- turtleneck collar high -->
+  <path d="M46 70 Q60 65 74 70 L72 60 Q60 63 48 60 Z" fill="#1A1A1A"/>
+  <!-- neck -->
+  <rect x="54" y="58" width="12" height="8" rx="3" fill="#C8A070"/>
+  <!-- head -->
+  <circle cx="60" cy="48" r="17" fill="#C8A070"/>
+  <!-- hair - young Jobs, flowing dark -->
+  <path d="M43 44 Q60 34 77 44 Q75 36 60 32 Q45 36 43 44 Z" fill="#1A1208"/>
+  <!-- sideburns -->
+  <path d="M43 44 Q40 50 42 58" stroke="#1A1208" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M77 44 Q80 50 78 58" stroke="#1A1208" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- the iconic round glasses -->
+  <circle cx="52" cy="49" r="6" fill="none" stroke="#2A1A08" stroke-width="1.8"/>
+  <circle cx="68" cy="49" r="6" fill="none" stroke="#2A1A08" stroke-width="1.8"/>
+  <line x1="58" y1="49" x2="62" y2="49" stroke="#2A1A08" stroke-width="1.5"/>
+  <line x1="46" y1="49" x2="42" y2="47" stroke="#2A1A08" stroke-width="1.5"/>
+  <line x1="74" y1="49" x2="78" y2="47" stroke="#2A1A08" stroke-width="1.5"/>
+  <!-- eyes behind glasses -->
+  <circle cx="52" cy="49" r="3" fill="#F5F0E8"/>
+  <circle cx="68" cy="49" r="3" fill="#F5F0E8"/>
+  <circle cx="52.5" cy="49.5" r="1.5" fill="#1A1208"/>
+  <circle cx="68.5" cy="49.5" r="1.5" fill="#1A1208"/>
+  <circle cx="53" cy="49" r=".5" fill="#fff"/>
+  <circle cx="69" cy="49" r=".5" fill="#fff"/>
+  <!-- determined expression, slight frown but resolute -->
+  <path d="M55 55 Q60 57 65 55" stroke="#8A5030" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+  <!-- eyebrows furrowed thoughtfully -->
+  <path d="M47 44 Q52 42 56 44" stroke="#1A1208" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <path d="M64 44 Q68 42 73 44" stroke="#1A1208" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <!-- light stubble -->
+  <path d="M52 57 Q60 62 68 57" stroke="#6A4020" stroke-width=".8" fill="none" opacity=".35"/>
+  <!-- idea lightbulb (small, glowing, next to head) -->
+  <circle cx="88" cy="30" r="9" fill="#FFF8D0" stroke="#C9963A" stroke-width="1.2"/>
+  <path d="M84 30 Q88 25 92 30 Q92 34 88 36 Q84 34 84 30Z" fill="#F5C842" opacity=".7"/>
+  <rect x="86" y="36" width="4" height="3" rx="1" fill="#C9963A" opacity=".7"/>
+  <line x1="82" y1="27" x2="79" y2="24" stroke="#C9963A" stroke-width="1" opacity=".6"/>
+  <line x1="88" y1="22" x2="88" y2="18" stroke="#C9963A" stroke-width="1" opacity=".6"/>
+  <line x1="94" y1="27" x2="97" y2="24" stroke="#C9963A" stroke-width="1" opacity=".6"/>
+  <!-- fired / exit door (bottom left, small) -->
+  <rect x="14" y="88" width="20" height="24" rx="2" fill="#C8C0B0" opacity=".35"/>
+  <circle cx="30" cy="101" r="1.5" fill="#888" opacity=".4"/>
+  <line x1="14" y1="88" x2="34" y2="88" stroke="#A09880" stroke-width="1" opacity=".3"/>
+</svg>`,
+
+  // 3: 年轻马斯克（睡在工厂睡袋里）— 疯狂执行，凿石不止
+  musk: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" width="110" height="110">
+  <circle cx="60" cy="60" r="58" fill="#F0F4F0"/>
+  <!-- factory floor bg -->
+  <rect x="10" y="88" width="100" height="32" fill="#D4D0C8" opacity=".35"/>
+  <line x1="10" y1="88" x2="110" y2="88" stroke="#B8B0A0" stroke-width="1.2" opacity=".4"/>
+  <!-- sleeping bag on floor -->
+  <ellipse cx="60" cy="100" rx="38" ry="10" fill="#4A6A8A" opacity=".3"/>
+  <path d="M22 98 Q60 90 98 98 Q96 108 60 110 Q24 108 22 98 Z" fill="#5A7A9A" opacity=".35"/>
+  <!-- body - plain t-shirt, casual, leaning forward intense -->
+  <path d="M36 112 L40 72 Q60 80 80 72 L84 112 Z" fill="#3A4A3A"/>
+  <path d="M38 112 L42 74 Q60 79 78 74 L82 112 Z" fill="#4A5A4A" opacity=".4"/>
+  <!-- collar -->
+  <path d="M48 72 Q60 68 72 72 L70 62 Q60 65 50 62 Z" fill="#3A4A3A"/>
+  <!-- neck muscular -->
+  <rect x="54" y="60" width="12" height="9" rx="3" fill="#C0986A"/>
+  <!-- head - strong jaw, short hair -->
+  <circle cx="60" cy="50" r="17" fill="#C0986A"/>
+  <!-- short hair cropped -->
+  <path d="M43 46 Q60 36 77 46 Q75 37 60 33 Q45 37 43 46 Z" fill="#2A1A0A"/>
+  <path d="M43 46 Q41 50 43 54" stroke="#2A1A0A" stroke-width="2" fill="none"/>
+  <path d="M77 46 Q79 50 77 54" stroke="#2A1A0A" stroke-width="2" fill="none"/>
+  <!-- strong eyebrows, intense look -->
+  <path d="M48 44 Q53 41 57 43" stroke="#2A1A0A" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M63 43 Q67 41 72 44" stroke="#2A1A0A" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- focused eyes -->
+  <circle cx="53" cy="49" r="3.2" fill="#fff"/>
+  <circle cx="67" cy="49" r="3.2" fill="#fff"/>
+  <circle cx="53.5" cy="49.5" r="1.8" fill="#1A1208"/>
+  <circle cx="67.5" cy="49.5" r="1.8" fill="#1A1208"/>
+  <circle cx="54.1" cy="48.9" r=".65" fill="#fff"/>
+  <circle cx="68.1" cy="48.9" r=".65" fill="#fff"/>
+  <!-- determined half-smile -->
+  <path d="M55 55 Q60 59 65 55" stroke="#8A5A30" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  <!-- laptop screen glow in front -->
+  <rect x="30" y="80" width="36" height="24" rx="3" fill="#1A2A3A" opacity=".7"/>
+  <rect x="32" y="82" width="32" height="18" rx="2" fill="#2A4A6A" opacity=".8"/>
+  <!-- code lines on screen -->
+  <line x1="34" y1="86" x2="56" y2="86" stroke="#00FF88" stroke-width="1" opacity=".7"/>
+  <line x1="34" y1="89" x2="50" y2="89" stroke="#00FF88" stroke-width="1" opacity=".5"/>
+  <line x1="34" y1="92" x2="58" y2="92" stroke="#00FF88" stroke-width="1" opacity=".6"/>
+  <line x1="34" y1="95" x2="46" y2="95" stroke="#00FF88" stroke-width="1" opacity=".4"/>
+  <!-- rocket doodle on wall -->
+  <path d="M90 30 Q93 20 96 30 L95 40 Q93 42 91 40 Z" fill="#8A9AAA" opacity=".5"/>
+  <path d="M91 40 Q93 44 95 40" fill="#E84040" opacity=".4"/>
+  <line x1="93" y1="42" x2="93" y2="48" stroke="#8A9AAA" stroke-width="1" opacity=".3"/>
+  <!-- coffee cup -->
+  <rect x="78" y="84" width="10" height="12" rx="2" fill="#8A6A4A" opacity=".6"/>
+  <path d="M88 88 Q92 88 92 91 Q92 94 88 94" stroke="#8A6A4A" stroke-width="1.5" fill="none" opacity=".5"/>
+  <ellipse cx="83" cy="84" rx="5" ry="1.5" fill="#6A4A2A" opacity=".5"/>
+  <!-- steam -->
+  <path d="M81 82 Q80 78 82 76" stroke="#CCC" stroke-width="1" fill="none" opacity=".4"/>
+  <path d="M84 82 Q83 77 85 75" stroke="#CCC" stroke-width="1" fill="none" opacity=".4"/>
+</svg>`,
+
+  // 4: 芒格 · 坐着不动，让钱来找他
+  munger: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" width="110" height="110">
+  <circle cx="60" cy="60" r="58" fill="#FEFBF0"/>
+  <!-- warm library bg -->
+  <rect x="10" y="60" width="100" height="50" fill="#E8D8B8" opacity=".3"/>
+  <!-- bookshelf hint -->
+  <g opacity=".25">
+    <rect x="12" y="62" width="8" height="40" fill="#8A4A2A"/>
+    <rect x="21" y="62" width="6" height="40" fill="#4A6A8A"/>
+    <rect x="28" y="62" width="9" height="40" fill="#6A8A4A"/>
+    <rect x="38" y="62" width="7" height="40" fill="#8A6A2A"/>
+    <rect x="96" y="62" width="8" height="40" fill="#6A4A8A"/>
+    <rect x="88" y="62" width="7" height="40" fill="#4A6A2A"/>
+    <rect x="80" y="62" width="7" height="40" fill="#8A4A4A"/>
+  </g>
+  <!-- armchair suggestion -->
+  <path d="M28 112 Q28 90 36 86 Q60 80 84 86 Q92 90 92 112 Z" fill="#C4956A" opacity=".3"/>
+  <path d="M28 92 Q26 80 32 78 Q34 100 28 112 Z" fill="#A47048" opacity=".25"/>
+  <path d="M92 92 Q94 80 88 78 Q86 100 92 112 Z" fill="#A47048" opacity=".25"/>
+  <!-- body - elegant dark suit -->
+  <path d="M34 112 L38 70 Q60 78 82 70 L86 112 Z" fill="#1A2030"/>
+  <path d="M38 112 L42 72 Q60 77 78 72 L82 112 Z" fill="#2A3040" opacity=".4"/>
+  <!-- lapels white shirt -->
+  <path d="M48 70 L54 84 L60 78 L66 84 L72 70 Q60 66 48 70 Z" fill="#F8F4EC"/>
+  <!-- tie -->
+  <path d="M57 70 L60 78 L63 70 L61 68 L59 68 Z" fill="#8A2A1A"/>
+  <!-- suit jacket detail -->
+  <path d="M46 72 Q42 76 40 82" stroke="#2A3040" stroke-width="1.5" fill="none"/>
+  <path d="M74 72 Q78 76 80 82" stroke="#2A3040" stroke-width="1.5" fill="none"/>
+  <!-- neck -->
+  <rect x="55" y="62" width="10" height="8" rx="3" fill="#C8A060"/>
+  <!-- head - older, wise, large forehead -->
+  <circle cx="60" cy="50" r="17" fill="#C8A060"/>
+  <!-- white hair, thin on top -->
+  <path d="M44 48 Q50 40 60 38 Q70 40 76 48" fill="none" stroke="#E8E0D0" stroke-width="3" stroke-linecap="round"/>
+  <path d="M44 48 Q42 44 44 40 Q46 38 48 40" fill="#E8E0D0" opacity=".6"/>
+  <path d="M76 48 Q78 44 76 40 Q74 38 72 40" fill="#E8E0D0" opacity=".6"/>
+  <!-- big glasses - the iconic thick framed ones -->
+  <rect x="43" y="44" width="14" height="11" rx="3" fill="none" stroke="#1A1208" stroke-width="2"/>
+  <rect x="63" y="44" width="14" height="11" rx="3" fill="none" stroke="#1A1208" stroke-width="2"/>
+  <line x1="57" y1="49" x2="63" y2="49" stroke="#1A1208" stroke-width="1.8"/>
+  <line x1="43" y1="49" x2="39" y2="47" stroke="#1A1208" stroke-width="1.8"/>
+  <line x1="77" y1="49" x2="81" y2="47" stroke="#1A1208" stroke-width="1.8"/>
+  <!-- eyes with glasses magnification effect -->
+  <ellipse cx="50" cy="49.5" rx="4.5" ry="3.8" fill="#F5EEE0"/>
+  <ellipse cx="70" cy="49.5" rx="4.5" ry="3.8" fill="#F5EEE0"/>
+  <circle cx="50.5" cy="50" r="2" fill="#1A1208"/>
+  <circle cx="70.5" cy="50" r="2" fill="#1A1208"/>
+  <circle cx="51" cy="49.4" r=".7" fill="#fff"/>
+  <circle cx="71" cy="49.4" r=".7" fill="#fff"/>
+  <!-- calm knowing half-smile -->
+  <path d="M55 57 Q60 61 65 57" stroke="#8A5A2A" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  <!-- wrinkles - character lines -->
+  <path d="M46 44 Q44 46 45 48" stroke="#B88050" stroke-width=".8" fill="none" opacity=".4"/>
+  <path d="M74 44 Q76 46 75 48" stroke="#B88050" stroke-width=".8" fill="none" opacity=".4"/>
+  <path d="M54 56 Q53 58 54 60" stroke="#B88050" stroke-width=".7" fill="none" opacity=".35"/>
+  <path d="M66 56 Q67 58 66 60" stroke="#B88050" stroke-width=".7" fill="none" opacity=".35"/>
+  <!-- book in lap -->
+  <rect x="38" y="90" width="44" height="28" rx="3" fill="#4A3A2A" opacity=".6"/>
+  <rect x="40" y="92" width="20" height="24" rx="2" fill="#8A6A4A" opacity=".5"/>
+  <rect x="62" y="92" width="18" height="24" rx="2" fill="#7A5A3A" opacity=".5"/>
+  <line x1="60" y1="92" x2="60" y2="116" stroke="#2A1A0A" stroke-width="1.5" opacity=".4"/>
+  <!-- gold coins floating around (compound interest visual) -->
+  <circle cx="16" cy="48" r="6" fill="#C9963A" opacity=".7"/>
+  <text x="13" y="51" font-size="7" fill="#7A5010" font-weight="bold">$</text>
+  <circle cx="104" cy="42" r="5" fill="#C9963A" opacity=".6"/>
+  <text x="101" y="45" font-size="6" fill="#7A5010" font-weight="bold">$</text>
+  <circle cx="20" cy="74" r="4" fill="#C9963A" opacity=".5"/>
+  <circle cx="100" cy="70" r="4.5" fill="#C9963A" opacity=".5"/>
+  <!-- compound arrow -->
+  <path d="M22 52 Q14 60 20 68" stroke="#C9963A" stroke-width="1.2" fill="none" stroke-dasharray="2 1.5" opacity=".5"/>
+  <path d="M98 46 Q106 54 100 64" stroke="#C9963A" stroke-width="1.2" fill="none" stroke-dasharray="2 1.5" opacity=".5"/>
+</svg>`,
+};
+
+const TYPES=[
+  {
+    r:[0,10],
+    name:'贾宝玉型', en:'The Jade Prince',
+    arc:'#C4714A',
+    ip: '贾宝玉', ipEn:'Jia Baoyu',
+    source:'《红楼梦》· 曹雪芹',
+    quote:'"宝玉从不问钱从哪来，\n只问今晚有没有好酒好诗。"',
+    portrait:'jia',
+    ipBg:'rgba(196,113,74,0.06)', ipBg2:'#FFF0E8', ipBorder:'#E8C0A8', ipAccent:'#C4714A',
+    tag:'你含着美玉出生——不是真的玉，是那种"钱总会有的"的天真感。\n贾府倒塌前，宝玉从来不知道柴米油盐是什么价。',
+  },
+  {
+    r:[11,22],
+    name:'范进型', en:'The Late Bloomer',
+    arc:'#6B9BB8',
+    ip: '范进', ipEn:'Fan Jin',
+    source:'《儒林外史》· 吴敬梓',
+    quote:'"他考了三十年，终于中举了。\n然后高兴到发了疯。"',
+    portrait:'fanjin',
+    ipBg:'rgba(107,155,184,0.06)', ipBg2:'#EEF4F9', ipBorder:'#B8D0E0', ipAccent:'#6B9BB8',
+    tag:'你走的是那条最"正确"的路——努力、本分、等待机会。\n范进没有错，只是他等到了五十岁，才知道世界可以不一样。',
+  },
+  {
+    r:[23,33],
+    name:'1985年的乔布斯', en:'Jobs in Exile',
+    arc:'#C9963A',
+    ip: '被驱逐的乔布斯', ipEn:'Steve Jobs, Age 30',
+    source:'苹果公司 · 1985年',
+    quote:'"他们把我赶出了自己创立的公司。\n那是我这辈子发生过的最好的事。"',
+    portrait:'jobs',
+    ipBg:'rgba(201,150,58,0.06)', ipBg2:'#FFFBEE', ipBorder:'#E8D8A0', ipAccent:'#C9963A',
+    tag:'你现在的状态，像1985年被赶出苹果的乔布斯——\n有眼光，有想法，但还没找到那个让一切爆发的出口。',
+  },
+  {
+    r:[34,42],
+    name:'睡袋里的马斯克', en:'Musk on the Factory Floor',
+    arc:'#7A9E7E',
+    ip: '年轻的马斯克', ipEn:'Elon Musk, Early Days',
+    source:'特斯拉工厂 · 2008年',
+    quote:'"我当时睡在工厂里，不是因为没钱租房，\n而是我没时间开车回去。"',
+    portrait:'musk',
+    ipBg:'rgba(122,158,126,0.06)', ipBg2:'#F0F8F0', ipBorder:'#B0D0B0', ipAccent:'#7A9E7E',
+    tag:'你现在是那个睡在工厂地板上的人——\n不是落魄，是根本停不下来。山在变矮，你知道的。',
+  },
+  {
+    r:[43,50],
+    name:'芒格型', en:'The Charlie Munger',
+    arc:'#C9963A',
+    ip: '查理·芒格', ipEn:'Charlie Munger',
+    source:'伯克希尔·哈撒韦 · 传奇投资人',
+    quote:'"我只是坐在那里等，\n当好机会出现，我就下重注。"',
+    portrait:'munger',
+    ipBg:'rgba(201,150,58,0.08)', ipBg2:'#FEFBF0', ipBorder:'#E8D090', ipAccent:'#C9963A',
+    tag:'你已经到了芒格的境界——\n不需要跑，因为你建的系统在帮你跑。\n坐在扶手椅里看书，钱自己会来找你。',
+  },
+];
+function getType(s){return TYPES.find(t=>s>=t.r[0]&&s<=t.r[1])||TYPES[4]}
+let cur=0, ans=new Array(25).fill(null);
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  window.scrollTo(0,0);
+}
+function goHome(){showPage('home')}
+function restart(){startQuiz()}
+function startQuiz(){cur=0;ans=new Array(25).fill(null);showPage('quiz');renderQ()}
+
+// ══════════════════════════════════════════════════════════════════
+// QUIZ
+// ══════════════════════════════════════════════════════════════════
+function renderQ(){
+  const q=QS[cur];
+  document.getElementById('modBadge').textContent=`模块${q.m+1}：${MODS[q.m]}`;
+  document.getElementById('qN').textContent=cur+1;
+  // segments
+  const mr=[[0,7],[7,13],[13,19],[19,25]];
+  for(let i=0;i<4;i++){
+    const [s,e]=mr[i],f=document.getElementById('s'+i);
+    f.style.width=cur<s?'0%':cur>=e?'100%':Math.round((cur-s)/(e-s)*100)+'%';
+  }
+  document.getElementById('pPct').textContent=Math.round(cur/25*100)+'%';
+  document.getElementById('pLabel').textContent=MODS[q.m];
+  document.getElementById('qArea').innerHTML=`
+    <div class="qcard">
+      <div class="qmeta">第 ${cur+1} 题 · ${MODS[q.m]}</div>
+      <div class="qtxt">${q.t}</div>
+    </div>
+    <div class="opts">
+      ${q.o.map((o,i)=>`
+        <button class="opt ${ans[cur]===i?'sel':''}" onclick="pick(${i})">
+          <span class="okey">${o.k}</span>
+          <span class="otxt">${o.t}</span>
+        </button>`).join('')}
+    </div>`;
+  document.getElementById('prevBtn').style.visibility=cur>0?'visible':'hidden';
+  const nb=document.getElementById('nextBtn');
+  nb.disabled=ans[cur]===null;
+  nb.innerHTML=cur===24
+    ?'查看我的结果 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>'
+    :'下一题 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>';
+}
+function pick(i){ans[cur]=i;renderQ()}
+function prevQ(){if(cur>0){cur--;renderQ()}}
+function nextQ(){
+  if(ans[cur]===null)return;
+  if(cur===24){calc();showPage('result');return}
+  cur++;renderQ();
+}
+
+// ══════════════════════════════════════════════════════════════════
+// SCORING
+// ══════════════════════════════════════════════════════════════════
+function calc(){
+  const qs=QS.map((q,i)=>ans[i]!==null?q.o[ans[i]].s:0);
+  const mr=[[0,7],[7,13],[13,19],[19,25]],mx=[14,12,12,12];
+  const ms=mr.map(([s,e])=>qs.slice(s,e).reduce((a,b)=>a+b,0));
+  const total=ms.reduce((a,b)=>a+b,0);
+  const cs=qs.slice(19,22).reduce((a,b)=>a+b,0);
+  const lr=qs.slice(7,10).reduce((a,b)=>a+b,0);
+  const lm=1+Math.round(lr/6*2);
+  const ss=qs.slice(22,25).reduce((a,b)=>a+b,0);
+  const infl=qs.slice(10,13).reduce((a,b)=>a+b,0);
+  const fiq=qs.slice(13,16).reduce((a,b)=>a+b,0);
+  const li=Math.min(36,(cs*lm)+ss+infl+fiq);
+  const pot=Math.round((total/50*60)+(li/36*40));
+  const tp=getType(total);
+
+  // render
+  rHero(tp,total);
+  rLI(cs,lm,ss,infl,fiq,li);
+  rPot(pot);
+  rDims(ms,mx);
+  rRadar(ms,mx);
+  rPred(tp,total,li,pot,ms,mx);
+  rActs(tp,ms,mx,li);
+}
+
+function rHero(tp,total){
+  // IP card theming
+  const card = document.getElementById('ipCard');
+  card.style.setProperty('--ip-bg',   tp.ipBg);
+  card.style.setProperty('--ip-bg2',  tp.ipBg2);
+  card.style.setProperty('--ip-border', tp.ipBorder);
+  card.style.setProperty('--ip-accent', tp.ipAccent);
+
+  // Portrait
+  const portrait = document.getElementById('ipPortrait');
+  portrait.style.background = tp.ipBg2;
+  portrait.style.border = `3px solid ${tp.ipBorder}`;
+  portrait.innerHTML = PORTRAITS[tp.portrait] || '';
+
+  // Text fields
+  document.getElementById('ipLabel').textContent = `— IP原型 —`;
+  document.getElementById('rName').textContent    = tp.name;
+  document.getElementById('rEn').textContent      = tp.en;
+  document.getElementById('ipSource').textContent = tp.source;
+  document.getElementById('ipQuote').innerHTML  = tp.quote.replace(/\n/g,'<br>');
+  document.getElementById('rTag').textContent     = tp.tag;
+  document.getElementById('rSc').textContent      = total;
+
+  const arc = document.getElementById('arc');
+  arc.style.stroke = tp.arc;
+  setTimeout(()=>{ arc.style.strokeDashoffset = 326.7*(1-total/50); }, 200);
+}
+
+function rLI(cs,lm,ss,infl,fiq,li){
+  document.getElementById('liN').textContent=li;
+  const gs=[[0,8,'⚠ 几乎没有杠杆资产，收入完全依赖劳动时间'],[9,16,'📈 杠杆意识初醒，正在积累初步资产'],[17,24,'⚡ 中等杠杆结构，加速系统化'],[25,36,'🌟 高杠杆资产，财富飞轮正在转动']];
+  const g=gs.find(g=>li>=g[0]&&li<=g[1])||gs[0];
+  document.getElementById('liG').textContent=g[2];
+  document.getElementById('liF').innerHTML=`
+    <div class="li-fr"><span class="li-fk">内容资产(${cs}) × 杠杆倍数(${lm}x)</span><span class="li-fv">= ${cs*lm}</span></div>
+    <div class="li-fr"><span class="li-fk">系统建设分</span><span class="li-fv">+ ${ss}</span></div>
+    <div class="li-fr"><span class="li-fk">影响力分</span><span class="li-fv">+ ${infl}</span></div>
+    <div class="li-fr"><span class="li-fk">财商分</span><span class="li-fv">+ ${fiq}</span></div>
+    <div class="li-fr"><span class="li-fk" style="color:var(--brown);font-weight:500">可杠杆资产指数</span><span class="li-fv" style="color:var(--gold)">${li} / 36</span></div>`;
+}
+
+function rPot(s){
+  document.getElementById('potN').textContent=s;
+  setTimeout(()=>{document.getElementById('potF').style.width=s+'%'},350);
+  const gs=[[0,30,'潜力受限，思维模式的转变是当务之急'],[31,55,'中等潜力，基础不错但缺乏杠杆突破口'],[56,75,'较高潜力，快车道雏形已现，需要系统化'],[76,100,'极高潜力，财富飞轮已经开始转动']];
+  const g=gs.find(g=>s>=g[0]&&s<=g[1])||gs[3];
+  document.getElementById('potG').textContent=g[2];
+}
+
+function rDims(ms,mx){
+  const ns=['思维底色','收入结构','财商认知','行动执行'];
+  const cs=['#C4714A','#6B9BB8','#C9963A','#7A9E7E'];
+  document.getElementById('dimL').innerHTML=ns.map((n,i)=>{
+    const p=Math.round(ms[i]/mx[i]*100);
+    return `<div><div class="dr-top"><span class="dr-n">${n}</span><span class="dr-p">${ms[i]}/${mx[i]} · ${p}%</span></div><div class="dr-t"><div class="dr-f" style="background:${cs[i]}" data-w="${p}%"></div></div></div>`;
+  }).join('');
+  setTimeout(()=>{document.querySelectorAll('.dr-f').forEach(el=>el.style.width=el.dataset.w)},460);
+}
+
+function rRadar(ms,mx){
+  const p=ms.map((s,i)=>Math.round(s/mx[i]*100));
+  new Chart(document.getElementById('rc').getContext('2d'),{
+    type:'radar',
+    data:{
+      labels:['思维底色','收入结构','财商认知','行动执行'],
+      datasets:[{data:p,backgroundColor:'rgba(196,113,74,0.1)',borderColor:'#C4714A',borderWidth:2,pointBackgroundColor:'#C4714A',pointBorderColor:'#fff',pointBorderWidth:2,pointRadius:5}]
+    },
+    options:{
+      responsive:true,
+      animation:{duration:1100,easing:'easeInOutQuart'},
+      scales:{r:{beginAtZero:true,max:100,ticks:{display:false},grid:{color:'rgba(61,43,31,0.07)'},angleLines:{color:'rgba(61,43,31,0.07)'},pointLabels:{color:'#9E8676',font:{size:11,family:'Noto Sans SC'}}}},
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+function rPred(tp,total,li,pot,ms,mx){
+  const idx=TYPES.indexOf(tp);
+  const mP=Math.round(ms[0]/mx[0]*100),lP=Math.round(ms[1]/mx[1]*100),eP=Math.round(ms[3]/mx[3]*100);
+  const texts=[
+
+    // 0 · 贾宝玉 · 享乐型
+    `《红楼梦》里，贾宝玉从来不知道府里的钱从哪来。<br>
+    他只知道今天有好茶，明天有好诗，后天大家一起去赏花。<br><br>
+    然后贾府倒了。那天他才知道，<span class="hl">原来那些钱，是真的会消失的</span>。<br><br>
+    你的思维底色得分 <span class="note">${mP}%</span>，说明财务意识还停留在"有人会安排好"的模式里。
+    这不是批评——宝玉也不是坏人，他只是从没被逼着想过这个问题。<br><br>
+    <span class="note">现有轨迹：</span>五年后，账单和现在一样多，但收入没变，压力更大。<br>
+    <span class="good">换一条路：</span>不需要变成冷酷的商人。只需要开始知道：钱是从哪里来的。`,
+
+    // 1 · 范进 · 安稳型
+    `范进考了三十年科举。<br>
+    三十年，一条路，没有动摇，没有偏离。<br>
+    他没有错。那条路，走到头，也是真的中了。<br><br>
+    只是中举那天他高兴过了头，<span class="hl">疯了</span>。<br><br>
+    五十多岁才知道世界可以不一样——你不想等那么久。<br>
+    你的收入结构得分 <span class="note">${lP}%</span>，说明几乎所有的回报，都还绑在你亲自投入的时间上。
+    ${li<16?'可杠杆资产接近零——你睡觉的时候，钱也在睡觉。':'好消息是，杠杆意识的火苗已经点燃了。'}<br><br>
+    <span class="note">现有轨迹：</span>再等二三十年，然后某一天突然"中举"，然后问自己：早一点会不会更好？<br>
+    <span class="good">换一条路：</span>不用放弃安全感。但在考场门口，多开一扇窗。`,
+
+    // 2 · 乔布斯 · 觉醒型
+    `1985年，苹果董事会投票，把乔布斯赶出了他自己创立的公司。<br>
+    三十岁，身无分文（相对而言），人生最大的失败。<br><br>
+    十一年后，他带着NeXT和皮克斯回来了，<span class="hl">然后改变了整个世界</span>。<br><br>
+    他后来说："被赶出苹果，是我这辈子发生过的最好的事。因为我终于自由了。"<br><br>
+    你现在的得分 <span class="note">${mP}%</span> 的思维、<span class="note">${eP}%</span> 的执行——
+    有眼光，有想法，${eP<60?'但行动还没跟上那个眼光。':'只是还没找到那个让一切爆发的出口。'}<br><br>
+    <span class="note">现有轨迹：</span>继续等那个"完美时机"，等着等着，2030年到了。<br>
+    <span class="good">换一条路：</span>1985年的乔布斯也没有完美时机。他就是开始了。`,
+
+    // 3 · 马斯克 · 成长型
+    `2008年，特斯拉快倒闭了，SpaceX火箭三次发射失败，马斯克快破产。<br>
+    有人问他那段时间怎么过的。<br>
+    他说：<span class="hl">"我睡在工厂里。不是没钱租房，是没时间开车回去。"</span><br><br>
+    可杠杆资产指数 <span class="good">${li}/36</span>，你已经在凿石头了。
+    ${li>=20?'飞轮开始转动——现在是加速的时候。':'每一斧都算数，山在悄悄变矮。'}<br><br>
+    你现在的问题不是"做不做得到"，<br>
+    而是：你的系统，<span class="good">扛得住规模扩大十倍吗？</span><br><br>
+    <span class="note">唯一的风险：</span>一直是你一个人在凿，没有让工具和系统帮你凿。<br>
+    <span class="good">下一步：</span>找到那个能替你凿石头的杠杆。`,
+
+    // 4 · 芒格 · 创富型
+    `芒格在晚年接受采访，有人问他：你是怎么变得这么有钱的？<br>
+    他说：<span class="hl">"我只是坐在那里等。当好机会来了，我就下重注。"</span><br><br>
+    他没说自己每天工作多少小时。<br>
+    因为他根本不需要——他建的系统，比他更努力。<br><br>
+    可杠杆资产指数 <span class="good">${li}/36</span>，潜力评分 <span class="good">${pot}/100</span>。
+    你已经到了不需要"努力"的阶段——你需要的，是正确地等待，然后在对的时候下重注。<br><br>
+    <span class="note">你现在真正的风险：</span>不是做不到，而是做了太多不必要的事。<br>
+    <span class="good">下一个台阶：</span>让你的系统比你更忙。你去看书。`,
+    ];
+  document.getElementById('predT').innerHTML=texts[idx]||texts[2];
+}
+
+function rActs(tp,ms,mx,li){
+  const lP=ms[1]/mx[1],eP=ms[3]/mx[3];
+  const ALL={
+    read:  {
+      t:'📖 把你下一顿饭的时间，用来读这三本书',
+      d:'《百万富翁快车道》改变了一批人对"赚钱"的定义。《纳瓦尔宝典》用一句话总结了财富逻辑。《穷爸爸富爸爸》说清楚了"资产"和"负债"的区别。三本合起来不超过900页，但价值可能超过你未来三年的收入。'
+    },
+    cool:  {
+      t:'🛒 在手机里存一张"48小时冷静清单"',
+      d:'下次想买任何超过300元的非必需品，先截图存进这张清单。等48小时。你会发现，80%的欲望在第二天就消失了。剩下的20%，才是真正值得买的。这不是节俭——这是在训练自己区分"想要"和"需要"。'
+    },
+    post:  {
+      t:'📱 今晚发出你的第一条"教别人一件事"的内容',
+      d:'不需要专业，不需要完美。你只需要比听众多知道一件事。把它写出来，发出去，看看有没有人点赞。第一条永远是最难的——但它同时也是最重要的，因为从那一刻起，你开始有了内容资产。'
+    },
+    prod:  {
+      t:'💡 用一个周末，做出你的第一个"可以定价"的东西',
+      d:'电子书、模板、一小时咨询、一份资料合集——任何你能打包成一个文件或一段时间卖出去的东西。别纠结卖多少钱。第一次的目标只有一个：让钱从陌生人的账户，流进你的账户。那种感觉会改变你。'
+    },
+    ai:    {
+      t:'🤖 今天就让AI替你做一件你每周都在重复做的事',
+      d:'你每周有没有在重复写某种格式的文字？重复整理某类信息？重复做某个决定？把它扔给Claude或GPT，让它先来一版。你会突然发现，自己多出了一个每周两三小时的"时间红利"。把这些时间用来创造，而不是执行。'
+    },
+    sys:   {
+      t:'⚙ 把你这周做过的一件重复的事，写成一份操作手册',
+      d:'哪怕只有五步，哪怕只有你自己看。把它写下来的那一刻，它就从"你的工作"变成了"一个可以外包的流程"。今天的手册，是明天你雇人或用AI替代自己的第一步。'
+    },
+    side:  {
+      t:'💰 这周找到一个人，愿意为你的某个技能付钱',
+      d:'不用搭建平台，不用做网站。就是找到一个你认识的人，或者在任意社群里发一条消息："我可以帮你做XX，收费XX，有需要吗？" 收到第一笔真实的付款，会让你对自己的能力估值彻底改观。'
+    },
+    infl:  {
+      t:'🌐 选一个平台，连续发30天内容，看看会发生什么',
+      d:'不需要爆款，不需要完美。30天，每天一条，关于你真正了解的领域。绝大多数人在第5天就放弃了。如果你坚持到了第30天，你已经超过了95%的人——而且那时候，你的账号会开始有了自己的生命。'
+    },
+    mvp:   {
+      t:'🚀 给自己定一个"本周五上线"的死线',
+      d:'"还没准备好"是最贵的谎言。你永远不会准备好。设定一个本周五必须上线的最小版本——哪怕只是一个群聊消息，一个朋友圈广告，一个公众号文章。上线之后的反馈，比你脑子里想象的全部加起来都更值钱。'
+    },
+    inv:   {
+      t:'🎯 把这个月消费里最不必要的一笔钱，换成一门课或一个工具',
+      d:'不是要你苦哈哈地存钱。是把一笔本来要用来买"感觉好一会儿"的钱，换成一笔能让你"持续更值钱"的投资。能力是唯一一种不会贬值、不会被通胀侵蚀、不会被市场崩掉的资产。'
+    },
+  };
+  const idx=TYPES.indexOf(tp);
+  const maps=[
+    ['read','cool','post','inv','side'],
+    lP<0.5?['prod','ai','mvp','infl','inv']:['post','prod','side','sys','inv'],
+    eP<0.5?['mvp','post','prod','sys','inv']:['prod','ai','sys','infl','mvp'],
+    li<22?['sys','ai','mvp','prod','infl']:['ai','sys','infl','prod','inv'],
+    ['ai','sys','infl','prod','mvp'],
+  ];
+  document.getElementById('actsL').innerHTML=(maps[idx]||maps[2]).slice(0,5).map((k,i)=>{
+    const a=ALL[k];
+    return `<div class="act"><div class="act-n">${String(i+1).padStart(2,'0')}</div><div><div class="act-t">${a.t}</div><div class="act-d">${a.d}</div></div></div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════════
+window.addEventListener('load',()=>setTimeout(()=>document.getElementById('ld').classList.add('out'),950));
+
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('v')})},{threshold:.12});
+document.querySelectorAll('.fu').forEach(el=>io.observe(el));
+
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('page-quiz').classList.contains('active'))return;
+  const m={KeyA:0,KeyB:1,KeyC:2,KeyD:3};
+  if(m[e.code]!==undefined)pick(m[e.code]);
+  if(e.code==='Enter'&&ans[cur]!==null)nextQ();
+  if(e.code==='ArrowLeft'&&cur>0)prevQ();
+});
+</script>
+</body>
+</html>
